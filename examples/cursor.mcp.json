@@ -1,11 +1,10 @@
 {
   "mcpServers": {
-    "bubble-agent": {
+    "subio": {
       "command": "npx",
-      "args": ["-y", "bubble-agent-mcp"],
+      "args": ["-y", "subio-mcp"],
       "env": {
-        "BUBBLE_AGENT_API_KEY": "your_personal_api_key",
-        "BUBBLE_AGENT_PROJECT_ID": "your_project_id"
+        "SUBIO_MCP_TOKEN": "your_workspace_mcp_token"
       }
     }
   }

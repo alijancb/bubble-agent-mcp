@@ -1,12 +1,12 @@
 {
-  "name": "bubble-agent-mcp",
-  "version": "0.1.1",
-  "description": "Open-source MCP server for discovering and understanding fast-growing internet conversations with Bubble Agent.",
+  "name": "subio-mcp",
+  "version": "0.2.0",
+  "description": "Open-source MCP server for discovering and understanding fast-growing internet conversations with Subio.",
   "type": "module",
   "license": "MIT",
   "author": "Subio",
   "bin": {
-    "bubble-agent-mcp": "dist/cli.js"
+    "subio-mcp": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -43,7 +43,8 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
-    "bubble-agent",
+    "subio",
+    "bubble",
     "internet-intelligence",
     "trends",
     "claude",
@@ -52,10 +53,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alijancb/bubble-agent-mcp.git"
+    "url": "git+https://github.com/alijancb/subio-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/alijancb/bubble-agent-mcp/issues"
+    "url": "https://github.com/alijancb/subio-mcp/issues"
   },
   "homepage": "https://subio.space",
   "packageManager": "pnpm@11.9.0"

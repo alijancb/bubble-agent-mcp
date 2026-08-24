@@ -1,2 +1,2 @@
-export { BubbleAgentClient, BubbleAgentApiError, configFromEnv } from './client.js';
-export { createBubbleAgentMcpServer } from './server.js';
+export { SubioMcpClient, SubioMcpApiError, configFromEnv } from './client.js';
+export { createSubioMcpServer } from './server.js';

@@ -1,10 +1,10 @@
 <div align="center">
 
-# Bubble Agent MCP
+# Subio MCP
 
 **Find the conversations gaining momentum before everyone else.**
 
-An open-source Model Context Protocol server that brings live Bubble Agent intelligence into Claude, Codex, Cursor, and every MCP-compatible client.
+An open-source Model Context Protocol server that brings your live Subio workspace into Claude, Codex, Cursor, and every MCP-compatible client.
 
 [Website](https://subio.space) · [Install with AI](INSTALL.md) · [Quick start](#quick-start) · [Tools](#tools) · [Security](#security) · [Contributing](CONTRIBUTING.md)
 
@@ -12,42 +12,43 @@ An open-source Model Context Protocol server that brings live Bubble Agent intel
 
 ## What is a Bubble?
 
-A Bubble is a group of independent internet conversations converging around the same emerging topic. Bubble Agent collects public signals, removes noise, groups related discussions, scores momentum, and preserves the sources behind every result.
+A Bubble is a group of independent internet conversations converging around the same emerging topic. Subio collects public signals, removes noise, groups related discussions, scores momentum, and preserves the sources behind every result.
 
 This MCP server lets your AI client ask questions such as:
 
-- “What are today’s strongest AI infrastructure Bubbles?”
+- “What are today’s strongest Bubbles for my workspace?”
 - “Why is this conversation growing?”
-- “Compare these opportunities for a launch.”
-- “Turn this Bubble into an evidence-based X thread.”
+- “Which of my opportunities is worth acting on?”
+- “Turn this opportunity into an evidence-based X post.”
 
 ## Tools
 
 | Tool | What it does | Safety |
 | --- | --- | --- |
-| `get_bubbles` | Returns the highest-priority Bubbles right now | Read only |
-| `search_bubbles` | Searches current and historical conversations | Read only |
+| `get_bubbles` | Returns your workspace's Bubbles, ranked by relevance | Read only |
 | `get_bubble_details` | Explains momentum, pain points, timeline, and sources | Read only |
-| `compare_bubbles` | Ranks 2–5 Bubbles for a goal | Read only |
-| `generate_content` | Creates a grounded draft from a Bubble | Draft only; never publishes |
+| `list_opportunities` | Lists Subio's verdict on which Bubbles are worth acting on | Read only |
+| `generate_content` | Creates a grounded draft from an opportunity | Draft only; never publishes |
 
-It also exposes `bubble://workspace/profile`, a non-sensitive MCP resource containing the company and audience context used for personalization.
+It also exposes `subio://workspace/profile`, a non-sensitive MCP resource containing the company and audience context used for personalization.
+
+Bubbles cannot yet be filtered or searched server-side beyond pagination - `get_bubbles` returns them in the order your workspace ranks them.
 
 ## Quick start
 
 ### No-code installation
 
-Download the instruction file for [Claude, Codex, Cursor, or another AI agent](INSTALL.md), attach it to your agent, and say: **“Install Bubble Agent MCP for me and verify it works.”** The agent will handle the configuration and ask only for your Bubble Agent credentials.
+Download the instruction file for [Claude, Codex, Cursor, or another AI agent](INSTALL.md), attach it to your agent, and say: **“Install Subio MCP for me and verify it works.”** The agent will handle the configuration and ask only for your Subio MCP access token.
 
 ### Requirements
 
 - Node.js 20 or newer
-- A Subio account
-- A project ID and personal API key from [subio.space/settings/api-keys](https://subio.space/settings/api-keys)
+- A Subio workspace
+- An MCP access token, issued from Subio under Connections > MCP
 
-Sign in at [subio.space/settings/api-keys](https://subio.space/settings/api-keys), create a key, and copy both values. The API key is shown only once. Never commit it to a repository or paste it into a prompt.
+The token is shown only once. Never commit it to a repository or paste it into a prompt.
 
-If you run `npx -y bubble-agent-mcp` without credentials in an interactive terminal, the command opens the secure Subio sign-in page. Create the credentials, add them to your MCP client configuration, and run the command again.
+If you run `npx -y subio-mcp` without a token in an interactive terminal, the command opens [subio.space](https://subio.space) so you can sign in and create one. Add it to your MCP client as `SUBIO_MCP_TOKEN`, then run the command again.
 
 ### Claude Desktop
 
@@ -56,12 +57,11 @@ Open Claude Desktop settings, choose **Developer → Edit Config**, and add:
 ```json
 {
   "mcpServers": {
-    "bubble-agent": {
+    "subio": {
       "command": "npx",
-      "args": ["-y", "bubble-agent-mcp"],
+      "args": ["-y", "subio-mcp"],
       "env": {
-        "BUBBLE_AGENT_API_KEY": "your_personal_api_key",
-        "BUBBLE_AGENT_PROJECT_ID": "your_project_id"
+        "SUBIO_MCP_TOKEN": "your_workspace_mcp_token"
       }
     }
   }
@@ -72,22 +72,21 @@ Restart Claude Desktop after saving.
 
 ### Claude Code
 
-Copy [`examples/claude-code.mcp.json`](examples/claude-code.mcp.json) to `.mcp.json` in your project, replace the placeholders, then start Claude Code.
+Copy [`examples/claude-code.mcp.json`](examples/claude-code.mcp.json) to `.mcp.json` in your project, replace the placeholder, then start Claude Code.
 
 ### Codex
 
 ```bash
-codex mcp add bubble-agent \
-  --env BUBBLE_AGENT_API_KEY=your_personal_api_key \
-  --env BUBBLE_AGENT_PROJECT_ID=your_project_id \
-  -- npx -y bubble-agent-mcp
+codex mcp add subio \
+  --env SUBIO_MCP_TOKEN=your_workspace_mcp_token \
+  -- npx -y subio-mcp
 ```
 
 Or copy the TOML from [`examples/codex.config.toml`](examples/codex.config.toml) into `~/.codex/config.toml`.
 
 ### Cursor
 
-Copy [`examples/cursor.mcp.json`](examples/cursor.mcp.json) to `.cursor/mcp.json` in your project and replace the placeholders.
+Copy [`examples/cursor.mcp.json`](examples/cursor.mcp.json) to `.cursor/mcp.json` in your project and replace the placeholder.
 
 ### Any MCP client
 
@@ -95,19 +94,18 @@ Use the standard stdio transport:
 
 ```text
 command: npx
-args: -y bubble-agent-mcp
+args: -y subio-mcp
 ```
 
-Set `BUBBLE_AGENT_API_KEY` and `BUBBLE_AGENT_PROJECT_ID` in the server environment.
+Set `SUBIO_MCP_TOKEN` in the server environment.
 
 ## Verify the connection
 
 Run the built-in doctor before configuring your client:
 
 ```bash
-BUBBLE_AGENT_API_KEY=your_personal_api_key \
-BUBBLE_AGENT_PROJECT_ID=your_project_id \
-npx -y bubble-agent-mcp doctor
+SUBIO_MCP_TOKEN=your_workspace_mcp_token \
+npx -y subio-mcp doctor
 ```
 
 ## Architecture
@@ -117,36 +115,37 @@ Claude / Codex / Cursor / MCP client
                  │
                  │ stdio
                  ▼
-        Bubble Agent MCP server
+             Subio MCP server
                  │
-                 │ HTTPS + project-scoped API key
+                 │ HTTPS + workspace-scoped bearer token
                  ▼
-          Hosted Bubble Agent API
-          ├─ collection and deduplication
-          ├─ clustering and momentum scoring
-          ├─ verified source retrieval
-          └─ evidence-based content drafts
+              Subio API (/v1/mcp/*)
+              ├─ this workspace's ranked Bubbles
+              ├─ this workspace's opportunities
+              ├─ evidence-based content drafts
+              └─ workspace profile
 ```
 
 The open-source package is intentionally thin. It does not contain scraper credentials, database access, private scoring prompts, or provider secrets.
 
 ## Security
 
+- The MCP token is issued by Subio itself (not pasted in from elsewhere) and resolves server-side to exactly one workspace - there is nothing else for the client to configure or scope by.
 - Credentials are read from the MCP process environment, never from tool arguments.
-- API keys are sent only to the configured Bubble Agent API over HTTPS.
+- The token is sent only to the configured Subio API over HTTPS.
 - Non-HTTPS remote API URLs are rejected.
 - The package has no telemetry and does not persist conversation data.
-- Errors never include the API key.
+- Errors never include the token.
 - Generated content remains a draft and is never auto-published.
-- Keys are project-scoped and can be revoked independently.
+- Tokens are workspace-scoped and can be rotated or revoked independently by disconnecting MCP in Subio.
 
 Read the full policy in [`SECURITY.md`](SECURITY.md).
 
 ## Local development
 
 ```bash
-git clone https://github.com/alijancb/bubble-agent-mcp.git
-cd bubble-agent-mcp
+git clone https://github.com/alijancb/subio-mcp.git
+cd subio-mcp
 pnpm install
 cp .env.example .env
 pnpm check
@@ -155,8 +154,7 @@ pnpm check
 Run locally:
 
 ```bash
-BUBBLE_AGENT_API_KEY=your_personal_api_key \
-BUBBLE_AGENT_PROJECT_ID=your_project_id \
+SUBIO_MCP_TOKEN=your_workspace_mcp_token \
 pnpm dev
 ```
 

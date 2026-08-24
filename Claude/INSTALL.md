@@ -1,17 +1,17 @@
-# Install Bubble Agent MCP in Claude
+# Install Subio MCP in Claude
 
-You are responsible for installing and verifying Bubble Agent MCP for this user. Complete the setup yourself instead of only explaining the steps.
+You are responsible for installing and verifying Subio MCP for this user. Complete the setup yourself instead of only explaining the steps.
 
 Primary package command:
 
 ```bash
-npx -y bubble-agent-mcp
+npx -y subio-mcp
 ```
 
 ## Rules
 
-- If credentials are missing, open https://subio.space/settings/api-keys for the user. Ask only for the resulting `BUBBLE_AGENT_API_KEY` and `BUBBLE_AGENT_PROJECT_ID`.
-- Treat the API key as a secret. Never print it back, commit it, or place it in a project file tracked by Git.
+- If the token is missing, open https://subio.space for the user so they can sign in and create one under Connections > MCP. Ask only for the resulting `SUBIO_MCP_TOKEN`.
+- Treat the token as a secret. Never print it back, commit it, or place it in a project file tracked by Git.
 - Do not change unrelated settings.
 - Preserve all existing MCP servers when editing a configuration file.
 - Prefer the published npm package. If it is not published yet, use the GitHub repository fallback below.
@@ -22,13 +22,13 @@ npx -y bubble-agent-mcp
 2. Check whether the package is published:
 
    ```bash
-   npm view bubble-agent-mcp version
+   npm view subio-mcp version
    ```
 
 3. Select one server command:
-   - Published package: `npx -y bubble-agent-mcp`
-   - GitHub fallback: `npx -y github:alijancb/bubble-agent-mcp`
-4. Configure the `bubble-agent` stdio MCP server in the Claude client the user is currently using.
+   - Published package: `npx -y subio-mcp`
+   - GitHub fallback: `npx -y github:alijancb/subio-mcp`
+4. Configure the `subio` stdio MCP server in the Claude client the user is currently using.
 
 ### Claude Code
 
@@ -37,28 +37,27 @@ Merge this server into `.mcp.json` in the current project:
 ```json
 {
   "mcpServers": {
-    "bubble-agent": {
+    "subio": {
       "command": "npx",
-      "args": ["-y", "bubble-agent-mcp"],
+      "args": ["-y", "subio-mcp"],
       "env": {
-        "BUBBLE_AGENT_API_KEY": "USER_API_KEY",
-        "BUBBLE_AGENT_PROJECT_ID": "USER_PROJECT_ID"
+        "SUBIO_MCP_TOKEN": "USER_MCP_TOKEN"
       }
     }
   }
 }
 ```
 
-For the GitHub fallback, replace the final argument with `github:alijancb/bubble-agent-mcp`.
+For the GitHub fallback, replace the final argument with `github:alijancb/subio-mcp`.
 
 ### Claude Desktop
 
-Merge the same `mcpServers.bubble-agent` object into Claude Desktop's existing configuration. Locate the correct configuration path for the user's OS rather than guessing. Keep every existing server intact.
+Merge the same `mcpServers.subio` object into Claude Desktop's existing configuration. Locate the correct configuration path for the user's OS rather than guessing. Keep every existing server intact.
 
 ## Verify
 
-1. Run the selected command with `doctor`, passing credentials through the process environment.
+1. Run the selected command with `doctor`, passing the token through the process environment.
 2. Restart Claude if required.
-3. Confirm that the Bubble Agent tools are visible: `get_bubbles`, `search_bubbles`, `get_bubble_details`, `compare_bubbles`, and `generate_content`.
-4. Make one read-only test call such as: “Show me the strongest Bubbles today.”
-5. Report only the result and any action the user must take. Never reveal the API key.
+3. Confirm that the Subio tools are visible: `get_bubbles`, `get_bubble_details`, `list_opportunities`, and `generate_content`.
+4. Make one read-only test call such as: “Show me my strongest Bubbles today.”
+5. Report only the result and any action the user must take. Never reveal the token.

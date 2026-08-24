@@ -1,59 +1,36 @@
 import { z } from 'zod';
 
 const configSchema = z.object({
-  apiKey: z.string().trim().min(12, 'BUBBLE_AGENT_API_KEY is missing or too short'),
-  projectId: z.string().trim().min(1, 'BUBBLE_AGENT_PROJECT_ID is required'),
+  token: z.string().trim().min(20, 'SUBIO_MCP_TOKEN is missing or too short'),
   apiUrl: z.string().url(),
 });
 
-export type BubbleAgentClientConfig = z.infer<typeof configSchema>;
+export type SubioMcpClientConfig = z.infer<typeof configSchema>;
 
-export class BubbleAgentApiError extends Error {
+export class SubioMcpApiError extends Error {
   constructor(
     readonly code: string,
     message: string,
     readonly status?: number,
   ) {
     super(message);
-    this.name = 'BubbleAgentApiError';
+    this.name = 'SubioMcpApiError';
   }
 }
 
-export class BubbleAgentClient {
-  readonly config: BubbleAgentClientConfig;
+export class SubioMcpClient {
+  readonly config: SubioMcpClientConfig;
 
-  constructor(input: BubbleAgentClientConfig, private readonly fetcher: typeof fetch = fetch) {
+  constructor(input: SubioMcpClientConfig, private readonly fetcher: typeof fetch = fetch) {
     this.config = configSchema.parse(input);
     assertSecureApiUrl(this.config.apiUrl);
   }
 
-  listBubbles(input: {
-    category?: string | undefined;
-    timeframe?: string | undefined;
-    limit?: number | undefined;
-    min_score?: number | undefined;
-  }) {
+  listBubbles(input: { limit?: number | undefined; offset?: number | undefined }) {
     const query = new URLSearchParams({
-      timeframe: input.timeframe ?? '24h',
-      limit: String(input.limit ?? 10),
-      minScore: String(input.min_score ?? 50),
+      limit: String(input.limit ?? 30),
+      offset: String(input.offset ?? 0),
     });
-    if (input.category) query.set('q', input.category);
-    return this.request(`/bubbles?${query}`);
-  }
-
-  searchBubbles(input: {
-    query: string;
-    timeframe?: string | undefined;
-    platforms?: string[] | undefined;
-    limit?: number | undefined;
-  }) {
-    const query = new URLSearchParams({
-      q: input.query,
-      timeframe: input.timeframe ?? '7d',
-      limit: String(input.limit ?? 10),
-    });
-    for (const platform of input.platforms ?? []) query.append('platform', platform);
     return this.request(`/bubbles?${query}`);
   }
 
@@ -61,27 +38,25 @@ export class BubbleAgentClient {
     return this.request(`/bubbles/${encodeURIComponent(bubbleId)}`);
   }
 
-  compareBubbles(input: { bubble_ids: string[]; goal?: string | undefined }) {
-    return this.request('/bubbles/compare', { method: 'POST', body: JSON.stringify(input) });
+  listOpportunities(input: { limit?: number | undefined }) {
+    const query = new URLSearchParams({ limit: String(input.limit ?? 10) });
+    return this.request(`/opportunities?${query}`);
   }
 
-  generateContent(bubbleId: string, input: Record<string, unknown>) {
-    return this.request(`/bubbles/${encodeURIComponent(bubbleId)}/content`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+  generateContent(input: { opportunity_id: string; platform: 'x' | 'linkedin' }) {
+    return this.request('/content/generate', { method: 'POST', body: JSON.stringify(input) });
   }
 
   workspaceProfile() {
-    return this.request('/mcp/profile');
+    return this.request('/profile');
   }
 
   health() {
-    return this.requestAbsolute('/healthz');
+    return this.requestAbsolute('/health/live');
   }
 
   private request(path: string, init?: RequestInit) {
-    return this.requestAbsolute(`/v1/projects/${encodeURIComponent(this.config.projectId)}${path}`, init);
+    return this.requestAbsolute(`/v1/mcp${path}`, init);
   }
 
   private async requestAbsolute(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
@@ -90,7 +65,7 @@ export class BubbleAgentClient {
       response = await this.fetcher(`${this.config.apiUrl.replace(/\/$/, '')}${path}`, {
         ...init,
         headers: {
-          authorization: `Bearer ${this.config.apiKey}`,
+          authorization: `Bearer ${this.config.token}`,
           'content-type': 'application/json',
           accept: 'application/json',
           ...init.headers,
@@ -98,9 +73,9 @@ export class BubbleAgentClient {
         signal: init.signal ?? AbortSignal.timeout(30_000),
       });
     } catch (error) {
-      throw new BubbleAgentApiError(
+      throw new SubioMcpApiError(
         'API_UNREACHABLE',
-        error instanceof Error ? `Could not reach Bubble Agent API: ${error.message}` : 'Could not reach Bubble Agent API',
+        error instanceof Error ? `Could not reach the Subio API: ${error.message}` : 'Could not reach the Subio API',
       );
     }
 
@@ -115,30 +90,30 @@ export class BubbleAgentClient {
           : 'API_ERROR';
       const message = typeof error?.message === 'string'
         ? error.message
-        : `Bubble Agent API returned HTTP ${response.status}`;
-      throw new BubbleAgentApiError(code, message, response.status);
+        : typeof payload === 'object' && payload !== null && 'detail' in payload && typeof (payload as { detail: unknown }).detail === 'string'
+          ? (payload as { detail: string }).detail
+          : `Subio API returned HTTP ${response.status}`;
+      throw new SubioMcpApiError(code, message, response.status);
     }
 
     if (!isRecord(payload)) {
-      throw new BubbleAgentApiError('INVALID_API_RESPONSE', 'Bubble Agent API returned an invalid JSON response.');
+      throw new SubioMcpApiError('INVALID_API_RESPONSE', 'Subio API returned an invalid JSON response.');
     }
     return payload;
   }
 }
 
-export function configFromEnv(env: NodeJS.ProcessEnv = process.env): BubbleAgentClientConfig {
-  const apiKey = env.BUBBLE_AGENT_API_KEY ?? env.SUBIO_API_KEY;
-  const projectId = env.BUBBLE_AGENT_PROJECT_ID ?? env.SUBIO_PROJECT_ID;
-  if (!apiKey || !projectId) {
-    throw new BubbleAgentApiError(
+export function configFromEnv(env: NodeJS.ProcessEnv = process.env): SubioMcpClientConfig {
+  const token = env.SUBIO_MCP_TOKEN;
+  if (!token) {
+    throw new SubioMcpApiError(
       'CONFIG_REQUIRED',
-      'Get credentials at https://subio.space/settings/api-keys, then set BUBBLE_AGENT_API_KEY and BUBBLE_AGENT_PROJECT_ID.',
+      'Get an MCP token at https://subio.space (Connections > MCP), then set SUBIO_MCP_TOKEN.',
     );
   }
   return configSchema.parse({
-    apiKey,
-    projectId,
-    apiUrl: env.BUBBLE_AGENT_API_URL ?? env.SUBIO_API_URL ?? 'https://api.subio.space',
+    token,
+    apiUrl: env.SUBIO_API_URL ?? 'https://api.subio.space',
   });
 }
 
@@ -146,7 +121,7 @@ function assertSecureApiUrl(value: string) {
   const url = new URL(value);
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1';
   if (url.protocol !== 'https:' && !local) {
-    throw new BubbleAgentApiError('INSECURE_API_URL', 'BUBBLE_AGENT_API_URL must use HTTPS unless it points to localhost.');
+    throw new SubioMcpApiError('INSECURE_API_URL', 'SUBIO_API_URL must use HTTPS unless it points to localhost.');
   }
 }
 
