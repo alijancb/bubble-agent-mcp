@@ -163,16 +163,23 @@ export function extractProfile() {
 }
 
 /**
- * X shows a login wall rather than an error when it wants a session, and a
- * blank body when it refuses outright. Distinguishing these is the difference
- * between reporting "no posts found" and reporting the truth.
+ * X shows a login wall rather than an error when it wants a session, redirects
+ * to its signup flow when a handle does not exist, and serves a blank body when
+ * it refuses outright. Distinguishing these is the difference between reporting
+ * "no posts found" and reporting the truth.
  */
 export function detectAccessState(): "ok" | "login-required" | "challenge" | "empty" {
   if (document.querySelector("article")) return "ok";
   const body = document.body?.innerText ?? "";
-  if (/log in|sign in to x|create your account/i.test(body)) return "login-required";
   if (/unusual activity|are you a robot|verify you are human|try again later/i.test(body)) {
     return "challenge";
+  }
+  if (
+    /log in|sign in to x|create your account|continue with (phone|google|apple)|happening now|don.t miss what.s happening/i.test(
+      body,
+    )
+  ) {
+    return "login-required";
   }
   return "empty";
 }

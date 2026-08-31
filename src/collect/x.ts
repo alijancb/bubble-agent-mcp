@@ -74,18 +74,30 @@ async function readTimeline(handle: string, limit: number, since?: string): Prom
     await page.evaluate(NAME_SHIM);
     await page.waitForSelector("article", { timeout: 15_000 }).catch(() => undefined);
 
+    // X answers a handle that does not exist with a 200 and a redirect into its
+    // signup flow, which reads as an ordinary empty page. Only the address bar
+    // says what happened, so it is checked before the body is.
+    if (!onProfile(page.url(), handle)) {
+      throw new AccessError(
+        "not-found",
+        `X sent @${handle} to its signup page instead of a profile. Either the handle does not ` +
+          "exist, or X declined to serve it signed out. Check the spelling first.",
+      );
+    }
+
     const state = await page.evaluate(detectAccessState);
     if (state === "login-required") {
       throw new AccessError(
         "login-required",
-        `X asked for a login on @${handle}. This server never signs in. Account timelines are ` +
-          "normally public - try again in a few minutes, or read this account somewhere else.",
+        `X asked for a login on @${handle}. This server never signs in, and does not retry a ` +
+          "refusal. Account timelines are normally public - wait, then read fewer accounts.",
       );
     }
     if (state === "challenge") {
       throw new AccessError(
         "challenge",
-        "X served a challenge page. This server does not try to get past those. Wait and retry.",
+        "X served a challenge page. This server does not try to get past those, and does not ask " +
+          "again. Leave it alone for a while.",
       );
     }
     if (state === "empty") return [];
@@ -131,6 +143,15 @@ async function readTimeline(handle: string, limit: number, since?: string): Prom
   });
 }
 
+/** Did we end up on the profile we asked for, or somewhere X sent us instead? */
+function onProfile(finalUrl: string, handle: string) {
+  try {
+    return new URL(finalUrl).pathname.replace(/^\/+|\/+$/g, "").toLowerCase() === handle;
+  } catch {
+    return false;
+  }
+}
+
 export interface Profile {
   handle: string;
   name?: string;
@@ -155,6 +176,13 @@ export async function accountProfile(rawHandle: string): Promise<Profile> {
     if (status === 404) throw new AccessError("not-found", `@${handle} does not exist on X.`);
     if (status === 403 || status === 429) {
       throw new AccessError("blocked", `X answered ${status} for @${handle}.`);
+    }
+    if (!onProfile(page.url(), handle)) {
+      throw new AccessError(
+        "not-found",
+        `X sent @${handle} to its signup page instead of a profile. Either the handle does not ` +
+          "exist, or X declined to serve it signed out.",
+      );
     }
     await page.evaluate(NAME_SHIM);
     const raw = await page.evaluate(extractProfile);

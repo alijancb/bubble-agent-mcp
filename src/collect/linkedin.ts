@@ -8,7 +8,7 @@ import {
   type PublicEntity,
 } from "../parse/linkedin.js";
 import type { Item } from "../types.js";
-import { NAME_SHIM, cleanSlug, clip, engagement, isoOrUndefined } from "./shared.js";
+import { cleanSlug, clip, engagement, isoOrUndefined } from "./shared.js";
 
 /**
  * What LinkedIn shows a signed-out visitor, and only that.
@@ -36,16 +36,20 @@ export async function publicPage(rawSlug: string, kind: "company" | "in"): Promi
 
   const url = `https://www.linkedin.com/${kind}/${encodeURIComponent(slug)}/`;
   const entity = await withPage(url, async (page) => {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-    await page.evaluate(NAME_SHIM);
+    await settle(page, url);
     await dismissCookieBanner(page);
 
-    const state = await page.evaluate(detectAccessState);
+    const html = await page.content();
+    const state = detectAccessState(html);
     if (state === "not-found") {
       throw new AccessError("not-found", `linkedin.com/${kind}/${slug} does not exist.`);
     }
-    const parsed = await page.evaluate(extractEntity);
-    if (state === "walled" && !parsed.name) {
+    const parsed = extractEntity(html);
+    // A walled page has an `og:title` of its own ("Sign Up | LinkedIn"), so a
+    // name is not evidence that anything was read. The JSON-LD entity is: when
+    // the wall keeps it, the summary is real and thin; when it does not, there
+    // is nothing here but the wall wearing the page's clothes.
+    if (state === "walled" && parsed.kind === "unknown") {
       throw new AccessError(
         "walled",
         `LinkedIn put up its sign-in wall on /${kind}/${slug}. This server never signs in. Wait ` +
@@ -69,11 +73,10 @@ export async function companyPosts(rawSlug: string, limit: number): Promise<Item
 
   const url = `https://www.linkedin.com/company/${encodeURIComponent(slug)}/posts/`;
   const items = await withPage(url, async (page) => {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-    await page.evaluate(NAME_SHIM);
+    await settle(page, url);
     await dismissCookieBanner(page);
 
-    const state = await page.evaluate(detectAccessState);
+    const state = detectAccessState(await page.content());
     if (state === "walled") {
       throw new AccessError(
         "walled",
@@ -98,6 +101,20 @@ export async function companyPosts(rawSlug: string, limit: number): Promise<Item
   log("linkedin", `${slug}: ${items.length} posts`);
   writeCache(key, items);
   return items;
+}
+
+/**
+ * LinkedIn answers the first request with a redirect - to a locale host, or to
+ * its wall - so `domcontentloaded` resolves on a document that is already being
+ * thrown away. Wait for the one that survives, and read it as HTML rather than
+ * evaluating inside it, which is what makes this immune to the redirect rather
+ * than merely lucky about it.
+ *
+ * Waiting is not retrying: nothing here asks again for a page LinkedIn declined.
+ */
+async function settle(page: import("playwright").Page, url: string) {
+  await page.goto(url, { waitUntil: "load", timeout: 30_000 });
+  await page.waitForLoadState("domcontentloaded").catch(() => undefined);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { cachePath, cacheTtlMs } from "./config.js";
@@ -33,5 +33,26 @@ export function writeCache<T>(key: string, value: T): void {
     writeFileSync(join(cachePath(), `${key}.json`), JSON.stringify({ at: Date.now(), value }));
   } catch {
     // A cache that cannot be written is not a reason to fail the read.
+  }
+  pruneOccasionally();
+}
+
+/**
+ * Expired entries are never read again, and a long-lived server would otherwise
+ * leave every scan it ever ran on disk. Swept on roughly one write in twenty,
+ * which is often enough to bound the directory and rare enough to cost nothing.
+ */
+function pruneOccasionally() {
+  if (Math.random() > 0.05) return;
+  const cutoff = Date.now() - cacheTtlMs();
+  try {
+    const directory = cachePath();
+    for (const name of readdirSync(directory)) {
+      if (!name.endsWith(".json")) continue;
+      const file = join(directory, name);
+      if (statSync(file).mtimeMs < cutoff) rmSync(file, { force: true });
+    }
+  } catch {
+    // Housekeeping never fails a scan.
   }
 }

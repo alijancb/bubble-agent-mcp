@@ -4,22 +4,22 @@ import { log } from "./errors.js";
 /**
  * One clock per host, shared by the browser and by the plain HTTP collectors.
  *
- * They have to share it: reading r/saas in a page and reading the same feed over
- * fetch are the same host asking the same question twice, and Reddit in
- * particular answers a second request inside its window with a 429 rather than
- * with data. Pacing is not politeness theatre here - unpaced, this server stops
- * working within a minute.
+ * They have to share it: opening a page and calling an API on the same host are
+ * the same address asking twice, and the sites this server reads answer a second
+ * request inside their window with a 403 or a 429 rather than with data. Pacing
+ * is not politeness theatre - unpaced, this server stops working within a
+ * minute, and stays stopped for longer than the time it saved.
  */
 const lastLoadAt = new Map<string, number>();
 
-/** Hosts that want much more room than the default gap. */
-const HOST_INTERVAL_MS: Record<string, number> = {
-  "www.reddit.com": 20_000,
-  "old.reddit.com": 20_000,
-};
+/** Hosts that want more room than the default gap. */
+const HOST_INTERVAL_MS: Record<string, number> = {};
 
 export async function paceHost(host: string): Promise<void> {
-  const gap = HOST_INTERVAL_MS[host] ?? politenessMs();
+  const base = HOST_INTERVAL_MS[host] ?? politenessMs();
+  // Reading exactly every four seconds is a signature no person produces. The
+  // jitter costs nothing and is the cheapest thing here that actually helps.
+  const gap = base * (0.75 + Math.random() * 0.5);
   const previous = lastLoadAt.get(host);
   if (previous !== undefined) {
     const wait = previous + gap - Date.now();
@@ -36,23 +36,13 @@ export function resetPacing() {
 }
 
 /**
- * A paced fetch that respects `Retry-After` once. Beyond one retry it gives up
- * and says so: an agent looping on a rate limit is how a client gets banned
- * rather than throttled.
+ * A paced fetch that does not retry.
+ *
+ * When a host answers 403 or 429 it has told us something, and asking again is
+ * how a client turns being throttled into being banned. The gap between
+ * requests is the thing that prevents this; a retry only spends it.
  */
 export async function politeFetch(url: string, init?: RequestInit): Promise<Response> {
-  const host = new URL(url).host;
-
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    await paceHost(host);
-    const response = await fetch(url, init);
-    if (response.status !== 429 || attempt === 1) return response;
-
-    const header = Number(response.headers.get("retry-after"));
-    const wait = Math.min(Number.isFinite(header) && header > 0 ? header * 1000 : 30_000, 60_000);
-    log("pace", `${host} answered 429; waiting ${wait / 1000}s and trying once more`);
-    await new Promise((done) => setTimeout(done, wait));
-  }
-
-  throw new Error(`${host} kept answering 429`);
+  await paceHost(new URL(url).host);
+  return fetch(url, init);
 }

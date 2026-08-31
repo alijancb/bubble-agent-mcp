@@ -8,7 +8,10 @@
  * `Organization` - which is a real contract and survives redesigns, so that is
  * what gets read. Open Graph tags are the fallback.
  *
- * These functions run inside the page and cannot close over the module.
+ * Unlike the X parser, this one runs in node against the page's HTML rather than
+ * inside the page. LinkedIn redirects on entry - to a locale host, or to its
+ * wall - and anything evaluated in the page loses its execution context when it
+ * does. Reading a string cannot lose a context, and JSON-LD needs no DOM.
  */
 
 export interface PublicEntity {
@@ -25,16 +28,26 @@ export interface PublicEntity {
   website: string | null;
 }
 
-export function extractEntity(): PublicEntity {
-  const meta = (property: string) =>
-    document.querySelector(`meta[property="${property}"]`)?.getAttribute("content")?.trim() ||
-    document.querySelector(`meta[name="${property}"]`)?.getAttribute("content")?.trim() ||
-    null;
+export function extractEntity(html: string): PublicEntity {
+  const meta = (property: string) => {
+    const pattern = new RegExp(
+      `<meta[^>]+(?:property|name)=["']${property}["'][^>]*content=["']([^"']*)["']`,
+      "i",
+    );
+    const reversed = new RegExp(
+      `<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${property}["']`,
+      "i",
+    );
+    const found = pattern.exec(html)?.[1] ?? reversed.exec(html)?.[1];
+    return found ? decodeEntities(found) : null;
+  };
 
   const graphs: Record<string, unknown>[] = [];
-  for (const node of Array.from(document.querySelectorAll('script[type="application/ld+json"]'))) {
+  for (const block of html.matchAll(
+    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
     try {
-      const parsed = JSON.parse(node.textContent ?? "null");
+      const parsed = JSON.parse(block[1] ?? "null");
       const list = Array.isArray(parsed) ? parsed : [parsed];
       for (const entry of list) {
         if (entry && typeof entry === "object") {
@@ -141,14 +154,41 @@ export function extractCompanyPosts(): {
  * LinkedIn's auth wall is a rendered page with a 200 status, so the status line
  * says nothing. The body has to be read.
  */
-export function detectAccessState(): "ok" | "walled" | "not-found" | "empty" {
-  const body = document.body?.innerText ?? "";
-  if (/page not found|this page doesn't exist|check the url/i.test(body)) return "not-found";
+export function detectAccessState(html: string): "ok" | "walled" | "not-found" | "empty" {
+  const text = visibleText(html);
+  if (/page not found|this page doesn't exist|check the url/i.test(text)) return "not-found";
   if (
-    document.querySelector(".authwall, [data-test-id='auth-wall'], #public_profile_contextual-sign-in") ||
-    /sign in to view|join linkedin|sign up to see|to view .* full profile/i.test(body)
+    /class="[^"]*authwall|data-test-id="auth-wall"|id="public_profile_contextual-sign-in"/i.test(html) ||
+    /sign in to view|join linkedin|sign up to see|to view .{0,20}full profile/i.test(text)
   ) {
     return "walled";
   }
-  return body.trim().length > 200 ? "ok" : "empty";
+  return text.length > 200 ? "ok" : "empty";
+}
+
+/** Everything that is not markup, script or style. */
+function visibleText(html: string) {
+  return decodeEntities(
+    html
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<[^>]+>/g, " "),
+  ).replace(/\s+/g, " ");
+}
+
+function decodeEntities(value: string): string {
+  let text = value;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const decoded = text
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+    if (decoded === text) break;
+    text = decoded;
+  }
+  return text.trim();
 }

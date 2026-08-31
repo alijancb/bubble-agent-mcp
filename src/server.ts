@@ -4,11 +4,17 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 import { browserIsOpen, closeBrowser } from "./browser/session.js";
-import { hackerNews, reddit } from "./collect/discussions.js";
+import { hackerNews } from "./collect/hackernews.js";
 import * as linkedin from "./collect/linkedin.js";
 import * as x from "./collect/x.js";
-import { browserChannel, browserProfilePath, headless, politenessMs } from "./config.js";
-import { describe } from "./errors.js";
+import {
+  browserChannel,
+  browserProfilePath,
+  freshBrowserPerAccount,
+  headless,
+  politenessMs,
+} from "./config.js";
+import { AccessError, describe } from "./errors.js";
 import type { Item, Result } from "./types.js";
 
 /**
@@ -47,10 +53,17 @@ function fail(message: string) {
 }
 
 /**
- * Runs one collector per source and keeps going when a single source refuses.
- * A scan over eight accounts should not lose seven of them because the third
- * hit a rate limit.
+ * Runs one collector per source, and stops the whole run the moment a site
+ * blocks us.
+ *
+ * The two halves matter separately. A source that simply had nothing, or a
+ * handle that does not exist, must not cost the other nine - so ordinary
+ * failures are recorded and the loop goes on. But a block is the site saying it
+ * has had enough, and reading the next nine accounts after that is how being
+ * throttled becomes being banned. Nothing here ever retries a refusal.
  */
+const BLOCKING: ReadonlySet<string> = new Set(["blocked", "challenge", "walled", "login-required"]);
+
 async function gather<T>(
   targets: T[],
   label: (target: T) => string,
@@ -60,7 +73,7 @@ async function gather<T>(
   const notes: string[] = [];
   let partial = false;
 
-  for (const target of targets) {
+  for (const [index, target] of targets.entries()) {
     try {
       const collected = await run(target);
       items.push(...collected);
@@ -72,6 +85,17 @@ async function gather<T>(
     } catch (error) {
       partial = true;
       notes.push(`${label(target)}: FAILED — ${describe(error)}`);
+
+      if (error instanceof AccessError && BLOCKING.has(error.kind)) {
+        const remaining = targets.slice(index + 1);
+        if (remaining.length > 0) {
+          notes.push(
+            `STOPPED after a block. Not read: ${remaining.map(label).join(", ")}. Do not retry ` +
+              "these now — wait, then read fewer at a time.",
+          );
+        }
+        break;
+      }
     }
   }
 
@@ -164,30 +188,23 @@ server.registerTool(
 );
 
 server.registerTool(
-  "discussion_search",
+  "hackernews_search",
   {
     title: "Search open discussion",
     description:
-      "Search topics, hashtags and discussions across sources that publish them openly — Hacker " +
-      "News and Reddit — with no browser, no session and no key. Use this for 'what is being said " +
-      "about X', and use x_account_posts with `match` for the X side of the same question.",
+      "Search topics, hashtags and discussions on Hacker News - stories and comments - with no " +
+      "browser, no session and no key. This is the open-discussion half of 'what is being said " +
+      "about X'; the other half is x_account_posts with `match`, because signed-out X has no " +
+      "search of its own.",
     inputSchema: {
       query: z.string().describe("A topic, phrase or hashtag. `#` is optional."),
-      sources: z.array(z.enum(["hackernews", "reddit"])).default(["hackernews", "reddit"]),
-      subreddits: z.array(z.string()).optional().describe("Restrict the Reddit half, e.g. `saas`."),
       limit,
       since,
     },
   },
-  async ({ query, sources, subreddits, limit, since }) => {
+  async ({ query, limit, since }) => {
     const cleaned = query.replace(/^#/, "");
-    return ok(
-      await gather(sources, (source) => source, (source) =>
-        source === "hackernews"
-          ? hackerNews(cleaned, since, limit)
-          : reddit(cleaned, { subreddits, since, limit }),
-      ),
-    );
+    return ok(await gather([cleaned], (term) => `hn:${term}`, (term) => hackerNews(term, since, limit)));
   },
 );
 
@@ -208,6 +225,10 @@ server.registerTool(
       headless: headless(),
       signedIn: false,
       minIntervalMs: politenessMs(),
+      windows: freshBrowserPerAccount()
+        ? "a throwaway browser per account (SUBIO_MCP_ISOLATE=1) — slower, and does not change the IP a block is counted against"
+        : "one window, one tab, reused for the whole scan; closes itself when idle",
+      onBlock: "reading stops. Nothing here retries a refusal.",
       note:
         "Session cookies are deleted before every run. This server reads only what a signed-out " +
         "visitor is shown, and does not solve challenges, hide that it is automated, or work " +
@@ -219,7 +240,9 @@ server.registerTool(
   "browser_close",
   {
     title: "Close the browser",
-    description: "Close the window when a scan is finished. Harmless if none is open.",
+    description:
+      "Close the window when a scan is finished. Harmless if none is open - and optional, since " +
+      "the window closes itself once it has been idle for a few minutes.",
     inputSchema: {},
   },
   async () => {
@@ -234,4 +257,16 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-await server.connect(new StdioServerTransport());
+const transport = new StdioServerTransport();
+
+/**
+ * A client that goes away without a signal - Claude Code restarting the server,
+ * a session ending - would otherwise leave a Chrome window running with nobody
+ * driving it. That is the one failure mode a user notices as "this thing eats my
+ * machine", so it gets handled explicitly rather than left to the idle timer.
+ */
+transport.onclose = () => {
+  void closeBrowser().finally(() => process.exit(0));
+};
+
+await server.connect(transport);

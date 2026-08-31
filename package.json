@@ -3,16 +3,26 @@
   "version": "0.1.0",
   "description": "An MCP server that reads public posts from X and LinkedIn in a local browser that is never signed in.",
   "type": "module",
-  "bin": { "subio-mcp": "./dist/server.js" },
-  "files": ["dist", "commands", "skills", ".claude-plugin"],
-  "engines": { "node": ">=20" },
+  "bin": {
+    "subio-mcp": "./dist/server.js"
+  },
+  "files": [
+    "dist",
+    "commands",
+    "skills",
+    ".claude-plugin"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "browser:install": "playwright install chromium",
-    "doctor": "tsx scripts/doctor.ts"
+    "prepare": "npm run build",
+    "check": "tsc --noEmit && vitest run"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.21.0",
@@ -24,5 +34,10 @@
     "tsx": "^4.20.6",
     "typescript": "^5.9.2",
     "vitest": "^4.1.10"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/subio/subio-mcp.git"
   }
 }

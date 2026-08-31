@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Starts the built server over stdio and calls the tools that need no
+      # browser. Catches a bad tool schema or a stray write to stdout, both of
+      # which look like a silent hang from inside a client.
+      - run: node scripts/probe.mjs

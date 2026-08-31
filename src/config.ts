@@ -35,9 +35,37 @@ export function politenessMs() {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 4_000;
 }
 
+/**
+ * How long the window may sit with nothing to do before it closes itself.
+ * `0` keeps it open until the client goes away.
+ */
+export function idleCloseMs() {
+  const parsed = Number(process.env.SUBIO_MCP_IDLE_MS);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 5 * 60_000;
+}
+
 export function cacheTtlMs() {
   const parsed = Number(process.env.SUBIO_MCP_CACHE_TTL_MS);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 30 * 60_000;
+}
+
+/**
+ * Open a throwaway browser on a fresh profile for every account, instead of
+ * reading them all through one window.
+ *
+ * Off by default, and worth understanding before turning on. Blocks from X and
+ * LinkedIn are counted against an IP address, and a new profile does not change
+ * the address - so this does not prevent the block people reach for it to
+ * prevent. What it does change is cookie-scoped state: a signed-out visitor
+ * carries a guest token with a quota of its own, and a fresh profile starts a
+ * fresh one. That is working around a limit rather than respecting it, which is
+ * the opposite of every other decision in this server, and it costs a browser
+ * launch - a second and a half, and a couple of hundred megabytes - per account.
+ *
+ * Pacing, jitter and reading fewer accounts are what actually help.
+ */
+export function freshBrowserPerAccount() {
+  return process.env.SUBIO_MCP_ISOLATE === "1";
 }
 
 export function ensureDirectory(path: string) {

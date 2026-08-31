@@ -22,8 +22,8 @@ const status = await client.callTool({ name: "browser_status", arguments: {} });
 console.log("status:", status.content[0].text);
 
 const search = await client.callTool({
-  name: "discussion_search",
-  arguments: { query: "founder onboarding", sources: ["hackernews", "reddit"], limit: 3 },
+  name: "hackernews_search",
+  arguments: { query: "founder onboarding", limit: 3 },
 });
 const result = JSON.parse(search.content[0].text);
 console.log("notes:", result.notes);
