@@ -1,0 +1,11 @@
+{
+  "name": "subio",
+  "owner": { "name": "subio" },
+  "plugins": [
+    {
+      "name": "subio-scrape",
+      "source": "./",
+      "description": "Signed-out social scraping in a local browser, as MCP tools plus a /scrape workflow."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "subio-scrape",
+  "version": "0.1.0",
+  "description": "Scrape public posts from X, LinkedIn, Hacker News and Reddit in a local browser that is never signed in.",
+  "mcpServers": {
+    "subio-scrape": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.js"]
+    }
+  }
+}

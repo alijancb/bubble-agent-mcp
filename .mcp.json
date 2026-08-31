@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "subio-scrape": {
+      "command": "npx",
+      "args": ["-y", "@subio/mcp"]
+    }
+  }
+}
