@@ -22,7 +22,7 @@ import { clip, isoOrUndefined } from "./shared.js";
  * count, so what was left could not be ranked against anything else.
  */
 
-const AGENT = "subio-mcp/0.1 (+https://github.com/subio/subio-mcp)";
+const AGENT = "subio-mcp/0.1 (+https://github.com/alijancb/subio-mcp)";
 
 export async function hackerNews(query: string, since: string | undefined, limit: number) {
   const key = cacheKey(["hn", query, since ?? null, limit]);

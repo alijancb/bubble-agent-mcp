@@ -14,7 +14,7 @@ control. When a site refuses, it says so instead of returning an empty list.
 as the tools:
 
 ```bash
-git clone <this repo> ~/subio-mcp && cd ~/subio-mcp && npm install && npm run build
+git clone https://github.com/alijancb/subio-mcp.git ~/subio-mcp && cd ~/subio-mcp && npm install
 ```
 
 Then add it as a marketplace and install:
@@ -164,3 +164,11 @@ that rather than lucky about it — and testable from a fixture, which is where 
 The item shape matches `NormalizedSignal` in the subio API
 (`services/api/src/subio/signals/contracts.py`), so a scrape can be posted into
 the product without an adapter.
+
+## History
+
+This repository previously held a different Subio MCP server — one that brought a
+live Subio workspace into MCP clients over the Subio API. It was replaced rather
+than extended, because a local signed-out scraper and an API client share a name
+and nothing else. That work is preserved on the `legacy/subio-api-server` branch
+and under the `v0.1.0` tag.

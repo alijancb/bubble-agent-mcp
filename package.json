@@ -38,6 +38,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/subio/subio-mcp.git"
+    "url": "git+https://github.com/alijancb/subio-mcp.git"
+  },
+  "homepage": "https://github.com/alijancb/subio-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/alijancb/subio-mcp/issues"
   }
 }
